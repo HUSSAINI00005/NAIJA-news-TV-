@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Naija News TV admin</title><meta name="robots" content="noindex">
+<style>
+body{font-family:system-ui,Arial,sans-serif;background:#eceff1;color:#14171a;margin:0}
+.box{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:26px;margin:10px 0 18px}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input,textarea,select{width:100%;padding:10px;border:1px solid #b9c0c6;border-radius:4px;font:inherit;background:#fff}
+textarea{min-height:200px}
+button{background:#d61f2c;color:#fff;border:0;padding:11px 18px;font:inherit;font-weight:700;border-radius:4px;cursor:pointer;margin-top:14px}
+button.sec{background:#0b2a4a}button.del{background:#fff;color:#d61f2c;border:1px solid #d61f2c;padding:5px 10px;margin:0}
+.row{display:flex;gap:10px;align-items:center}.row input[type=checkbox]{width:auto}
+.item{display:flex;justify-content:space-between;gap:10px;background:#fff;padding:10px 12px;margin-top:8px;border-radius:4px}
+#msg{margin-top:10px;font-weight:600}
+a{color:#0b2a4a}
+</style></head><body><div class="box">
+<h1>Naija News TV admin</h1><p><a href="/">View site</a></p>
+<div id="login"><label for="pw">Admin password</label><input id="pw" type="password" autocomplete="current-password">
+<button id="go">Sign in</button></div>
+<div id="panel" hidden>
+<label for="title">Headline</label><input id="title" maxlength="200">
+<label for="summary">Short summary</label><input id="summary" maxlength="400">
+<label for="category">Category</label><input id="category" list="cats" value="Top Stories"><datalist id="cats"><option>Top Stories</option><option>Politics</option><option>Business</option><option>Sports</option><option>Entertainment</option><option>Tech</option><option>World</option></datalist>
+<label for="imageUrl">Image link (optional)</label><input id="imageUrl" placeholder="https://...">
+<label for="body">Story (blank line between paragraphs)</label><textarea id="body"></textarea>
+<label class="row"><input type="checkbox" id="breaking"> Show in the breaking news ticker</label>
+<button id="pub">Publish story</button><button class="sec" id="out">Sign out</button>
+<h2 style="margin-top:30px">Published stories</h2><div id="list"></div>
+</div><div id="msg"></div></div>
+<script>
+const $=s=>document.querySelector(s);let T=sessionStorage.getItem('t')||'';
+const msg=(t,ok)=>{$('#msg').textContent=t;$('#msg').style.color=ok?'#0a7a3d':'#d61f2c'};
+const api=(u,o={})=>fetch(u,{...o,headers:{'Content-Type':'application/json',Authorization:'Bearer '+T}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Something went wrong.');return d});
+function show(){ $('#login').hidden=!!T; $('#panel').hidden=!T; if(T) load(); }
+async function load(){ try{ const ps=await api('/api/posts'); $('#list').innerHTML=ps.map(p=>`<div class="item"><span>${p.title.replace(/</g,'&lt;')}</span><button class="del" data-id="${p.id}">Delete</button></div>`).join('')||'<p>No stories yet.</p>'; }catch(e){msg(e.message)} }
+$('#go').onclick=async()=>{ try{ const d=await api('/api/login',{method:'POST',body:JSON.stringify({password:$('#pw').value})}); T=d.token; sessionStorage.setItem('t',T); msg(''); show(); }catch(e){msg(e.message)} };
+$('#out').onclick=()=>{T='';sessionStorage.removeItem('t');show()};
+$('#pub').onclick=async()=>{ try{ await api('/api/posts',{method:'POST',body:JSON.stringify({title:$('#title').value,summary:$('#summary').value,category:$('#category').value,imageUrl:$('#imageUrl').value,body:$('#body').value,breaking:$('#breaking').checked})}); ['title','summary','imageUrl','body'].forEach(i=>$('#'+i).value='');$('#breaking').checked=false; msg('Story published.',1); load(); }catch(e){msg(e.message); if(/Sign in/.test(e.message)){T='';show()}} };
+$('#list').onclick=async e=>{ const id=e.target.dataset.id; if(!id||!confirm('Delete this story?'))return; try{await api('/api/posts/'+id,{method:'DELETE'});load()}catch(x){msg(x.message)} };
+show();
+</script></body></html>
